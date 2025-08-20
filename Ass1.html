@@ -1,0 +1,172 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>CPU Scheduling Simulator — Priority Scheduling</title>
+<style>
+  :root {
+    --bg: #0f172a;
+    --card: #1e293b;
+    --text: #f1f5f9;
+    --accent: #38bdf8;
+  }
+  body {
+    font-family: 'Segoe UI', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    margin: 0;
+    padding: 0;
+  }
+  header {
+    text-align: center;
+    padding: 20px;
+    font-size: 1.5rem;
+    font-weight: bold;
+  }
+  .grid {
+    display: grid;
+    grid-template-columns: 1fr 2fr;
+    gap: 20px;
+    padding: 20px;
+  }
+  .card {
+    background: var(--card);
+    padding: 20px;
+    border-radius: 12px;
+    box-shadow: 0 0 15px rgba(0,0,0,0.3);
+  }
+  label { display: block; margin-top: 10px; font-weight: 500; }
+  input {
+    width: 100%;
+    padding: 8px;
+    border: none;
+    border-radius: 6px;
+    margin-top: 4px;
+  }
+  button {
+    margin-top: 15px;
+    padding: 10px;
+    width: 48%;
+    background: var(--accent);
+    color: black;
+    border: none;
+    border-radius: 6px;
+    cursor: pointer;
+    font-weight: bold;
+  }
+  button:hover { opacity: 0.8; }
+  #ganttChart {
+    display: flex;
+    margin-top: 20px;
+    background: #0d9488;
+    border-radius: 8px;
+    overflow: hidden;
+    animation: fadeIn 0.5s ease-in-out;
+  }
+  .gantt-block {
+    flex: 1;
+    padding: 10px;
+    text-align: center;
+    color: white;
+    font-weight: bold;
+    animation: growBlock 1s ease forwards;
+  }
+  @keyframes growBlock {
+    from { flex: 0; opacity: 0; }
+    to { opacity: 1; }
+  }
+  @keyframes fadeIn {
+    from { opacity: 0; }
+    to { opacity: 1; }
+  }
+</style>
+</head>
+<body>
+<header>
+  CPU Scheduling Simulator — <span style="color:var(--accent)">Priority Scheduling</span>
+</header>
+
+<div class="grid">
+  <div class="card">
+    <label>Process ID</label>
+    <input id="pid" type="text" placeholder="P1" value="P1">
+
+    <label>Arrival Time</label>
+    <input id="arrival" type="number" min="0" value="0">
+
+    <label>Burst Time</label>
+    <input id="burst" type="number" min="1" value="4">
+
+    <label>Priority (higher number = higher priority)</label>
+    <input id="priority" type="number" min="0" value="0">
+
+    <div style="display:flex; gap:4%">
+      <button id="addBtn">Add</button>
+      <button id="runBtn">Run</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <div id="ganttChart"></div>
+    <div id="statsArea" style="margin-top:20px;"></div>
+  </div>
+</div>
+
+<script>
+  let processes = [];
+
+  document.getElementById('addBtn').onclick = () => {
+    processes.push({
+      pid: document.getElementById('pid').value.trim(),
+      arrival: parseInt(document.getElementById('arrival').value),
+      burst: parseInt(document.getElementById('burst').value),
+      priority: parseInt(document.getElementById('priority').value)
+    });
+    alert('Process added!');
+  };
+
+  function runPriorityScheduling(list) {
+    let time = 0, timeline = [], completed = [], ready = [];
+    list.sort((a,b) => a.arrival - b.arrival);
+
+    while (completed.length < list.length) {
+      ready = list.filter(p => p.arrival <= time && !completed.includes(p));
+      if (ready.length === 0) { time++; continue; }
+      // Higher number = higher priority
+      ready.sort((a,b) => b.priority - a.priority);
+      let current = ready[0];
+      timeline.push({pid: current.pid, start: time, duration: current.burst});
+      time += current.burst;
+      current.completion = time;
+      current.turnaround = current.completion - current.arrival;
+      current.waiting = current.turnaround - current.burst;
+      completed.push(current);
+    }
+    return {timeline, completed, totalTime: time};
+  }
+
+  document.getElementById('runBtn').onclick = () => {
+    let {timeline, completed, totalTime} = runPriorityScheduling([...processes]);
+
+    let ganttDiv = document.getElementById('ganttChart');
+    ganttDiv.innerHTML = "";
+    timeline.forEach((block, index) => {
+      let div = document.createElement('div');
+      div.className = 'gantt-block';
+      div.style.flex = block.duration;
+      div.style.background = `hsl(${index*60},70%,50%)`;
+      div.innerText = block.pid;
+      ganttDiv.appendChild(div);
+    });
+
+    let avgWait = completed.reduce((a,b)=>a+b.waiting,0)/completed.length;
+    let avgTurn = completed.reduce((a,b)=>a+b.turnaround,0)/completed.length;
+    document.getElementById('statsArea').innerHTML = `
+      <strong>Average Waiting Time:</strong> ${avgWait.toFixed(2)}<br>
+      <strong>Average Turnaround Time:</strong> ${avgTurn.toFixed(2)}
+    `;
+  };
+</script>
+</body>
+</html>
